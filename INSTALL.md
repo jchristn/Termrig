@@ -16,7 +16,7 @@ Termrig is in alpha and subject to change. To build and install from source inst
 
 ## Which file to download
 
-Replace `<version>` with the release version, for example `0.1.1`.
+Replace `<version>` with the release version, for example `0.1.2`.
 
 | Platform | File |
 | --- | --- |

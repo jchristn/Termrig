@@ -4,7 +4,7 @@
 
 # Termrig
 
-**NOTE: Termrig is in ALPHA v0.1.1 and subject to change.**
+**NOTE: Termrig is in ALPHA v0.1.2 and subject to change.**
 
 Is it pretty?  NO.  Is it flashy?  NO.  Is it a runway model?  NO.
 
@@ -162,6 +162,23 @@ The install and run scripts install them for you with `sudo apt-get` (or
 - Global color scheme management with custom schemes and built-in defaults.
 - Workspace-level profile saving.
 - Local JSON-backed configuration under `~/.termrig/`.
+- A tray (menu bar) menu on Windows, macOS, and Linux: open any profile, reopen recent ones, jump between or close open workspaces, edit color schemes, turn on start at login, and reach the About window and help links.
+
+## Tray Menu
+
+The Termrig icon in the system tray (the menu bar on macOS) lists:
+
+- The running version, and how many workspaces are open.
+- **About Termrig** and **Show Profiles**. On Windows and Linux, a left click on the icon also shows the Profiles window.
+- **Open Profile**: every profile, with folders as submenus. A check mark means the profile is open; choosing it brings that workspace to the front instead of opening a second copy.
+- **Recent**: the last five profiles opened.
+- **Open Workspaces**: each open workspace window, **Bring All to Front**, and **Close All Workspaces…** (one confirmation for all of them).
+- **New Profile…**, **Color Schemes** (edit a scheme or create one), and **Settings…**.
+- **Start at Login** (Windows, macOS, and Linux desktops; not WSL): starts Termrig in the tray without opening the Profiles window, through an HKCU `Run` value on Windows, `~/Library/LaunchAgents/ai.latticetech.termrig.login.plist` on macOS, or `~/.config/autostart/termrig.desktop` on Linux. Started this way, Termrig keeps running in the tray when its windows are closed; quit it from the tray. Run `Termrig --tray` to start the same way by hand.
+- **Help**: GitHub, the changelog, issue reporting, Discord, and the data and crash log folders.
+- **Quit Termrig**.
+
+Closing the Profiles window hides it, so the tray can show it again. When no Profiles or workspace window is left, Termrig quits as before, unless it was started in the tray.
 
 ## Benefits
 
@@ -185,7 +202,7 @@ Termrig stores user data under `~/.termrig/`.
 
 - `profiles.json` stores saved terminal profiles and their tabs.
 - `color-schemes.json` stores editable global color schemes.
-- `settings.json` stores application-wide preferences.
+- `settings.json` stores application-wide preferences and the tray's recent profiles (`RecentProfileIds`).
 
 In **Profile Settings → Tab layout**, choose **Scroll** (the default) or **Multiple rows**. Multiple rows wrap tabs to the workspace width without a horizontal scrollbar. The profile JSON property is `WrapTabs` (default `false`). Changes apply to open workspaces.
 

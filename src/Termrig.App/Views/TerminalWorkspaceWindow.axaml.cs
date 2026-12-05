@@ -86,6 +86,17 @@ namespace Termrig.App.Views
         /// </summary>
         public string WorkspaceId { get; }
 
+        /// <summary>
+        /// Number of open tabs.
+        /// </summary>
+        public int TabCount
+        {
+            get
+            {
+                return _Sessions.Count;
+            }
+        }
+
         /// <summary>Whether this workspace may paint while unfocused.</summary>
         public bool UpdateUnfocusedWindows
         {
@@ -157,6 +168,25 @@ namespace Termrig.App.Views
         #endregion
 
         #region Private-Methods
+
+        /// <summary>
+        /// Close the workspace without its own confirmation prompt, after the caller has confirmed.
+        /// </summary>
+        public void CloseConfirmed()
+        {
+            _HasConfirmedWorkspaceClose = true;
+            Close();
+        }
+
+        /// <summary>
+        /// Bring the workspace to the front, restoring it if minimized.
+        /// </summary>
+        public void BringToFront()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+        }
 
         /// <summary>
         /// Applies the profile's tab layout without restarting any terminal sessions.

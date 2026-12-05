@@ -17,9 +17,9 @@ namespace Termrig.App.Services
     {
         #region Internal-Members
 
-        internal const string RepositoryUrl = "https://github.com/jchristn/Termrig";
-        internal const string IssuesUrl = "https://github.com/jchristn/Termrig/issues";
-        internal const string DiscordUrl = "https://discord.gg/tRAN8HgvK5";
+        internal const string RepositoryUrl = ProductInfo.RepositoryUrl;
+        internal const string IssuesUrl = ProductInfo.IssuesUrl;
+        internal const string DiscordUrl = ProductInfo.DiscordUrl;
 
         #endregion
 
@@ -35,7 +35,7 @@ namespace Termrig.App.Services
             if (!OperatingSystem.IsMacOS()) return;
 
             NativeMenu menu = new NativeMenu();
-            menu.Items.Add(CreateAsyncItem("About Termrig", ShowAboutAsync));
+            menu.Items.Add(CreateItem("About Termrig", ShowAbout));
             NativeMenu.SetMenu(application, menu);
         }
 
@@ -148,6 +148,22 @@ namespace Termrig.App.Services
             process?.Dispose();
         }
 
+        /// <summary>
+        /// Open a folder in the platform file manager (Finder, Explorer, or the xdg-open handler).
+        /// </summary>
+        /// <param name="path">Folder path.</param>
+        internal static void OpenFolder(string path)
+        {
+            ProcessStartInfo startInfo = OperatingSystem.IsMacOS()
+                ? new ProcessStartInfo("open") { UseShellExecute = false }
+                : OperatingSystem.IsLinux()
+                    ? new ProcessStartInfo("xdg-open") { UseShellExecute = false }
+                    : new ProcessStartInfo(path) { UseShellExecute = true };
+            if (!OperatingSystem.IsWindows()) startInfo.ArgumentList.Add(path);
+            Process? process = Process.Start(startInfo);
+            process?.Dispose();
+        }
+
         #endregion
 
         #region Private-Methods
@@ -178,7 +194,7 @@ namespace Termrig.App.Services
             menu.Items.Add(new NativeMenuItemSeparator());
             foreach (TerminalWorkspaceWindow workspace in workspaces)
             {
-                NativeMenuItem item = CreateItem(workspace.Title ?? workspace.ProfileName, delegate { BringToFront(workspace); });
+                NativeMenuItem item = CreateItem(TrayMenu.EscapeHeader(workspace.Title ?? workspace.ProfileName), delegate { BringToFront(workspace); });
                 item.ToggleType = MenuItemToggleType.CheckBox;
                 item.IsChecked = workspace == window;
                 menu.Items.Add(item);
@@ -189,21 +205,14 @@ namespace Termrig.App.Services
         {
             return CreateSubmenu("Help",
                 CreateItem("Termrig on GitHub", delegate { OpenUrl(RepositoryUrl); }),
+                CreateItem("Changelog", delegate { OpenUrl(ProductInfo.ChangelogUrl); }),
                 CreateItem("Report an Issue", delegate { OpenUrl(IssuesUrl); }),
                 CreateItem("Join the Discord Server", delegate { OpenUrl(DiscordUrl); }));
         }
 
-        private static async Task ShowAboutAsync()
+        private static void ShowAbout()
         {
-            AboutWindow about = new AboutWindow();
-            Window? owner = GetOpenWindows().FirstOrDefault(window => window.IsActive && window.IsVisible);
-            if (owner == null)
-            {
-                about.Show();
-                return;
-            }
-
-            await about.ShowDialog(owner).ConfigureAwait(true);
+            if (Application.Current is App app) app.ShowAbout();
         }
 
         private static void ShowMainWindow()

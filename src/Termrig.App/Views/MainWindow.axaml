@@ -20,6 +20,10 @@
                 <TextBlock x:Name="ViewSubtitleText" Classes="dim" FontSize="12" Text="Terminal profiles and workspaces"/>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <Button x:Name="AboutButton" Classes="subtle icon" Width="32" Height="32"
+                        ToolTip.Tip="About Termrig" AutomationProperties.Name="About Termrig">
+                    <PathIcon Width="16" Height="16" Data="M11 7H13V9H11V7ZM11 11H13V17H11V11ZM12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 20C7.59 20 4 16.41 4 12C4 7.59 7.59 4 12 4C16.41 4 20 7.59 20 12C20 16.41 16.41 20 12 20Z"/>
+                </Button>
                 <Button x:Name="ApplicationSettingsButton" Classes="subtle icon" Width="32" Height="32"
                         ToolTip.Tip="Application settings" AutomationProperties.Name="Application settings">
                     <PathIcon Width="16" Height="16" Data="M19.14 12.94A7.9 7.9 0 0 0 19.2 12a7.9 7.9 0 0 0-.06-.94l2.03-1.58-1.92-3.32-2.39.96a7.3 7.3 0 0 0-1.63-.95L14.87 3h-3.84l-.36 3.17a7.3 7.3 0 0 0-1.63.95l-2.39-.96-1.92 3.32 2.03 1.58a7.9 7.9 0 0 0-.06.94c0 .32.02.63.06.94l-2.03 1.58 1.92 3.32 2.39-.96c.5.39 1.05.71 1.63.95l.36 3.17h3.84l.36-3.17a7.3 7.3 0 0 0 1.63-.95l2.39.96 1.92-3.32-2.03-1.58ZM12.95 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/>

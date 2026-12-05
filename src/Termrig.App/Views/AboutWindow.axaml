@@ -3,19 +3,46 @@
         x:Class="Termrig.App.Views.AboutWindow"
         Icon="/Assets/termrig-logo.ico"
         Title="About Termrig"
-        Width="360"
-        Height="300"
+        Width="420"
+        SizeToContent="Height"
         CanResize="False"
-        WindowStartupLocation="CenterOwner">
-    <StackPanel Margin="24" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Image Source="/Assets/termrig-logo.png" Width="72" Height="72" HorizontalAlignment="Center"/>
-        <TextBlock Text="Termrig" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
-        <TextBlock x:Name="VersionText" Foreground="#AAB6C2" HorizontalAlignment="Center"/>
-        <TextBlock Text="Desktop terminal profile manager" Foreground="#C9D1D9" HorizontalAlignment="Center"/>
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,12,0,0">
-            <Button x:Name="GitHubButton" Content="GitHub" Classes="compact" MinWidth="84"/>
-            <Button x:Name="DiscordButton" Content="Discord" Classes="compact" MinWidth="84"/>
-            <Button x:Name="CloseButton" Content="Close" Classes="compact" MinWidth="84"/>
+        WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <Style Selector="HyperlinkButton">
+            <Setter Property="Foreground" Value="{DynamicResource TermrigAccentBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Styles>
+    <StackPanel Margin="28,28,28,24" Spacing="4" HorizontalAlignment="Center">
+        <Image Source="/Assets/termrig-logo.png" Width="112" Height="112" HorizontalAlignment="Center"
+               Margin="0,0,0,8" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        <TextBlock x:Name="NameText" Text="Termrig" FontSize="26" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TermrigTextBrush}" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="TaglineText" Foreground="{DynamicResource TermrigTextBrush}" FontSize="14"
+                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock x:Name="VersionText" Foreground="{DynamicResource TermrigSecondaryTextBrush}"
+                   HorizontalAlignment="Center" Margin="0,2,0,0"/>
+
+        <TextBlock x:Name="AuthorText" Foreground="{DynamicResource TermrigTextBrush}"
+                   HorizontalAlignment="Center" Margin="0,14,0,2"/>
+        <HyperlinkButton x:Name="RepositoryLink" HorizontalAlignment="Center" Padding="4,2"
+                         ToolTip.Tip="Open in your browser" AutomationProperties.Name="Termrig on GitHub"/>
+        <HyperlinkButton x:Name="DiscordLink" Content="Join the Discord server" HorizontalAlignment="Center" Padding="4,2"
+                         ToolTip.Tip="Open in your browser"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="2" Margin="0,10,0,0">
+            <HyperlinkButton x:Name="LicenseLink" Padding="4,2" FontSize="12" ToolTip.Tip="Read the license"/>
+            <TextBlock Text="·" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TermrigSecondaryTextBrush}"/>
+            <HyperlinkButton x:Name="NoticesLink" Content="Third-party notices" Padding="4,2" FontSize="12"
+                             ToolTip.Tip="Open in your browser"/>
+        </StackPanel>
+        <TextBlock x:Name="CopyrightText" FontSize="12" Foreground="{DynamicResource TermrigSecondaryTextBrush}"
+                   HorizontalAlignment="Center"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,18,0,0">
+            <Button x:Name="CopyVersionButton" Content="Copy Version Info" Classes="compact"
+                    ToolTip.Tip="Copy the version, OS and runtime, for bug reports"/>
+            <Button x:Name="CloseButton" Content="Close" Classes="compact accent" MinWidth="84" IsDefault="True"/>
         </StackPanel>
     </StackPanel>
 </Window>

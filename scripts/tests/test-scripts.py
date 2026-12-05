@@ -76,7 +76,7 @@ if name == 'dotnet':
     if args[:3] == ['tool', 'list', '-g']:
         print('Package Id      Version      Commands')
         print('-------------------------------------')
-        if state.exists(): print('termrig         0.1.1        trig')
+        if state.exists(): print('termrig         0.1.2        trig')
         sys.exit(0)
     if args[:3] == ['tool', 'install', '-g']:
         if env.get('MOCK_FAIL_INSTALL'): sys.exit(1)
@@ -92,7 +92,7 @@ if name == 'dotnet':
         sys.exit(0)
     if args[:1] == ['pack']:
         out = pathlib.Path(args[args.index('--output') + 1])
-        (out / 'termrig.0.1.1.nupkg').write_text('package')
+        (out / 'termrig.0.1.2.nupkg').write_text('package')
         sys.exit(0)
     if args[:1] == ['publish']:
         if env.get('MOCK_FAIL_PUBLISH'): sys.exit(1)
@@ -317,7 +317,7 @@ with tempfile.TemporaryDirectory(prefix='termrig scripts ') as temp:
         arch_env = {'MOCK_ARCH': 'arm64'} if platform == 'macos' else {}
         rid = 'osx-arm64' if platform == 'macos' else 'linux-x64'
         reset()
-        cache = home / '.nuget/packages/termrig/0.1.1'
+        cache = home / '.nuget/packages/termrig/0.1.2'
         cache.mkdir(parents=True)
         p, calls = run(platform, 'install-tool', **arch_env)
         check(p.returncode == 0, platform, p.stdout, p.stderr)
@@ -327,7 +327,7 @@ with tempfile.TemporaryDirectory(prefix='termrig scripts ') as temp:
         pack, = dotnet(calls, 'pack')
         check(pack[2] == str(project) and pack[pack.index('--output') + 1] == str(repo / 'artifacts/tools'), pack)
         install, = dotnet(calls, 'tool', 'install')
-        check(install == ['dotnet', 'tool', 'install', '-g', 'Termrig', '--version', '0.1.1', '--source',
+        check(install == ['dotnet', 'tool', 'install', '-g', 'Termrig', '--version', '0.1.2', '--source',
                           str(repo / 'artifacts/tools'), '--no-http-cache'], install)
         publish, = dotnet(calls, 'publish')
         check(publish[publish.index('--runtime') + 1] == rid and '--self-contained' in publish
@@ -338,7 +338,7 @@ with tempfile.TemporaryDirectory(prefix='termrig scripts ') as temp:
             app = system_apps / 'Termrig.app'
             with (app / 'Contents/Info.plist').open('rb') as fh:
                 plist = plistlib.load(fh)
-            check(plist['CFBundleExecutable'] == 'Termrig' and plist['CFBundleVersion'] == '0.1.1', plist)
+            check(plist['CFBundleExecutable'] == 'Termrig' and plist['CFBundleVersion'] == '0.1.2', plist)
             check((app / 'Contents/MacOS/Termrig').is_file() and (app / 'Contents/Resources/Termrig.icns').is_file())
             check(['lsregister', '-f', str(app)] in calls, calls)
             check(any(c[0] == 'codesign' for c in calls))

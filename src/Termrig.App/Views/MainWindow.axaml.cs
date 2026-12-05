@@ -38,8 +38,8 @@ namespace Termrig.App.Views
         private readonly CrashLogStore _CrashLogStore = new CrashLogStore();
         private readonly TerminalRestoreStore _TerminalRestoreStore = new TerminalRestoreStore();
         private readonly string _RecoveryRunId = Guid.NewGuid().ToString("N");
-        private const string RepositoryUrl = "https://github.com/jchristn/Termrig";
-        private const string DiscordUrl = "https://discord.gg/tRAN8HgvK5";
+        private const string RepositoryUrl = ProductInfo.RepositoryUrl;
+        private const string DiscordUrl = ProductInfo.DiscordUrl;
         private List<ColorScheme> _ColorSchemes = ColorSchemeCatalog.GetSchemes();
         private List<ProfileFolder> _ProfileFolders = new List<ProfileFolder>();
         private List<TerminalProfile> _Profiles = new List<TerminalProfile>();
@@ -76,6 +76,39 @@ namespace Termrig.App.Views
         private CancellationTokenSource? _ConfigAssetReloadCts;
         private readonly object _ConfigAssetReloadGate = new object();
         private const int ConfigAssetReloadDebounceMilliseconds = 300;
+        private readonly SemaphoreSlim _SettingsSaveGate = new SemaphoreSlim(1, 1);
+        private bool _IsLoaded = false;
+
+        #endregion
+
+        #region Public-Members
+
+        /// <summary>
+        /// Raised when anything the tray menu shows may have changed: profiles, folders, color schemes, recent
+        /// profiles or open workspaces.
+        /// </summary>
+        public event EventHandler? TrayStateChanged;
+
+        /// <summary>
+        /// Raised when the user closes this window. The window is hidden, not closed, so it can be shown again.
+        /// </summary>
+        public event EventHandler? Dismissed;
+
+        /// <summary>
+        /// Raised after a workspace window has closed.
+        /// </summary>
+        public event EventHandler? WorkspaceClosed;
+
+        /// <summary>
+        /// Number of open workspace windows.
+        /// </summary>
+        public int WorkspaceCount
+        {
+            get
+            {
+                return _WorkspaceWindows.Count;
+            }
+        }
 
         #endregion
 
@@ -99,6 +132,8 @@ namespace Termrig.App.Views
         private void WireEvents()
         {
             Closed += OnMainWindowClosed;
+            Closing += OnMainWindowClosing;
+            AboutButton.Click += delegate { if (Avalonia.Application.Current is App app) app.ShowAbout(); };
             ApplicationSettingsButton.Click += delegate { ShowApplicationSettings(true); };
             BackToProfilesButton.Click += delegate { ShowApplicationSettings(false); };
             UpdateUnfocusedWindowsCheckBox.Click += OnUpdateUnfocusedWindowsClicked;
@@ -177,6 +212,21 @@ namespace Termrig.App.Views
             StopConfigAssetWatcher();
         }
 
+        private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
+        {
+            // Closing the window by hand only hides it: the tray can show it again, and the app decides whether
+            // to quit. Shutdown closes it for real.
+            if (e.CloseReason != WindowCloseReason.WindowClosing || e.IsProgrammatic) return;
+            e.Cancel = true;
+            Hide();
+            Dismissed?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void RaiseTrayStateChanged()
+        {
+            TrayStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         private async void LoadProfilesAsync()
         {
             try
@@ -224,6 +274,8 @@ namespace Termrig.App.Views
                 }
 
                 StartConfigAssetWatcher();
+                _IsLoaded = true;
+                RaiseTrayStateChanged();
                 _ProfilesLoaded.TrySetResult(true);
             }
             catch (Exception exception)
@@ -239,11 +291,9 @@ namespace Termrig.App.Views
             bool previous = _ApplicationSettings.UpdateUnfocusedWindows;
             try
             {
-                var settings = new ApplicationSettings
-                {
-                    UpdateUnfocusedWindows = UpdateUnfocusedWindowsCheckBox.IsChecked == true
-                };
-                await _ApplicationSettingsStore.SaveAsync(settings).ConfigureAwait(true);
+                ApplicationSettings settings = _ApplicationSettings.Clone();
+                settings.UpdateUnfocusedWindows = UpdateUnfocusedWindowsCheckBox.IsChecked == true;
+                await SaveApplicationSettingsAsync(settings).ConfigureAwait(true);
                 _ApplicationSettings = settings;
                 foreach (var window in _WorkspaceWindows)
                     window.UpdateUnfocusedWindows = settings.UpdateUnfocusedWindows;
@@ -326,6 +376,7 @@ namespace Termrig.App.Views
             ProfileListHelpText.Text = IsProfileFilterActive
                 ? "Double-click to open. Clear the filter to reorder profiles."
                 : "Double-click to open. Drag to reorder or move into a folder. Right-click for more.";
+            RaiseTrayStateChanged();
         }
 
         private void RefreshEditor()
@@ -368,6 +419,7 @@ namespace Termrig.App.Views
             }
 
             RefreshTabs();
+            RaiseTrayStateChanged();
         }
 
         private string BuildProfileSummary(TerminalProfile profile)
@@ -538,6 +590,145 @@ namespace Termrig.App.Views
 
             await OpenWorkspaceAsync(profile).ConfigureAwait(true);
             return true;
+        }
+
+        /// <summary>
+        /// Show the window, restoring it if minimized, and bring it to the front.
+        /// </summary>
+        public void ShowAndActivate()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+        }
+
+        /// <summary>
+        /// What the tray menu shows.
+        /// </summary>
+        /// <returns>Current state.</returns>
+        public TrayMenuState GetTrayState()
+        {
+            HashSet<string> openProfileIds = new HashSet<string>(_WorkspaceWindows.Select(item => item.ProfileId), StringComparer.Ordinal);
+            return new TrayMenuState
+            {
+                VersionLine = ProductInfo.VersionLine,
+                IsLoaded = _IsLoaded,
+                Profiles = _Profiles.Select(item => new TrayProfile(item.Id, item.Name, item.FolderId, openProfileIds.Contains(item.Id))).ToList(),
+                Folders = _ProfileFolders.Select(item => new TrayFolder(item.Id, item.Name)).ToList(),
+                RecentProfileIds = new List<string>(_ApplicationSettings.RecentProfileIds ?? new List<string>()),
+                Workspaces = _WorkspaceWindows.Select(item => new TrayWorkspace(item.WorkspaceId, item.ProfileName)).ToList(),
+                ColorSchemes = _ColorSchemes.Select(item => item.Name).ToList()
+            };
+        }
+
+        /// <summary>
+        /// Bring a profile's open workspace to the front, or open the profile if it has none.
+        /// </summary>
+        /// <param name="profileId">Profile id.</param>
+        /// <returns>True if the profile exists.</returns>
+        public async Task<bool> OpenOrFocusProfileAsync(string profileId)
+        {
+            await _ProfilesLoaded.Task.ConfigureAwait(true);
+            TerminalWorkspaceWindow? open = _WorkspaceWindows.FirstOrDefault(item => item.ProfileId == profileId);
+            if (open != null)
+            {
+                open.BringToFront();
+                return true;
+            }
+
+            TerminalProfile? profile = _Profiles.FirstOrDefault(item => item.Id == profileId);
+            if (profile == null) return false;
+
+            await OpenWorkspaceAsync(profile).ConfigureAwait(true);
+            return true;
+        }
+
+        /// <summary>
+        /// Bring one workspace window to the front.
+        /// </summary>
+        /// <param name="workspaceId">Workspace id.</param>
+        /// <returns>True if the workspace is open.</returns>
+        public bool FocusWorkspace(string workspaceId)
+        {
+            TerminalWorkspaceWindow? window = _WorkspaceWindows.FirstOrDefault(item => item.WorkspaceId == workspaceId);
+            window?.BringToFront();
+            return window != null;
+        }
+
+        /// <summary>
+        /// Bring every workspace window to the front, keeping their order.
+        /// </summary>
+        public void BringAllWorkspacesToFront()
+        {
+            foreach (TerminalWorkspaceWindow window in _WorkspaceWindows.ToList())
+            {
+                window.BringToFront();
+            }
+        }
+
+        /// <summary>
+        /// Close every workspace after a single confirmation.
+        /// </summary>
+        /// <returns>Task.</returns>
+        public async Task CloseAllWorkspacesAsync()
+        {
+            List<TerminalWorkspaceWindow> windows = _WorkspaceWindows.ToList();
+            if (windows.Count == 0) return;
+
+            Window owner = IsVisible ? this : windows[0];
+            if (owner is TerminalWorkspaceWindow workspace) workspace.BringToFront();
+            else ShowAndActivate();
+
+            int tabs = windows.Sum(item => item.TabCount);
+            DeleteConfirmationWindow confirmation = new DeleteConfirmationWindow(
+                "Close all workspaces",
+                windows.Count == 1 ? "Close the open workspace?" : "Close all " + windows.Count + " workspaces?",
+                "This will close every workspace and stop the terminal sessions in " + (tabs == 1 ? "1 open tab" : tabs + " open tabs") + ".",
+                "Close all");
+            if (!await confirmation.ShowDialog<bool>(owner).ConfigureAwait(true)) return;
+
+            foreach (TerminalWorkspaceWindow window in windows)
+            {
+                window.CloseConfirmed();
+            }
+        }
+
+        /// <summary>
+        /// Create a profile and select it, as the New Profile button does.
+        /// </summary>
+        public void BeginNewProfile()
+        {
+            ShowApplicationSettings(false);
+            OnNewProfileClicked(this, new RoutedEventArgs());
+        }
+
+        /// <summary>
+        /// Switch to the application settings view.
+        /// </summary>
+        public void ShowSettingsView()
+        {
+            ShowApplicationSettings(true);
+        }
+
+        /// <summary>
+        /// Create a color scheme with the editor, owned by this window.
+        /// </summary>
+        /// <returns>Task.</returns>
+        public async Task NewColorSchemeFromTrayAsync()
+        {
+            await AddColorSchemeAsync(this).ConfigureAwait(true);
+            RefreshEditor();
+        }
+
+        /// <summary>
+        /// Edit a color scheme with the editor, owned by this window.
+        /// </summary>
+        /// <param name="name">Scheme name.</param>
+        /// <returns>Task.</returns>
+        public async Task EditColorSchemeFromTrayAsync(string name)
+        {
+            await EditColorSchemeAsync(this, name).ConfigureAwait(true);
+            RefreshEditor();
         }
 
         private async Task ReloadProfilesFromStoreAsync()
@@ -771,6 +962,9 @@ namespace Termrig.App.Views
         {
             if (pendingCrashState == null) return false;
 
+            // Started in the tray: the prompt needs a visible owner.
+            if (!IsVisible) ShowAndActivate();
+
             CrashRecoveryPromptWindow prompt = new CrashRecoveryPromptWindow(pendingCrashState.OpenWorkspaces.Count);
             bool restoreAccepted = await prompt.ShowDialog<bool>(this).ConfigureAwait(true);
 
@@ -828,10 +1022,45 @@ namespace Termrig.App.Views
             {
                 _WorkspaceWindows.Remove(window);
                 RefreshEditor();
+                WorkspaceClosed?.Invoke(this, EventArgs.Empty);
                 await RegisterWorkspaceClosedAsync(window.WorkspaceId).ConfigureAwait(true);
             };
             await RegisterWorkspaceOpenedAsync(window).ConfigureAwait(true);
             window.Show();
+            await RecordRecentProfileAsync(profile.Id).ConfigureAwait(true);
+        }
+
+        private async Task RecordRecentProfileAsync(string profileId)
+        {
+            ApplicationSettings updated = _ApplicationSettings.Clone();
+            updated.RecentProfileIds = RecentProfiles.Record(
+                RecentProfiles.Prune(updated.RecentProfileIds, _Profiles.Select(item => item.Id)),
+                profileId);
+            _ApplicationSettings = updated;
+            RaiseTrayStateChanged();
+
+            try
+            {
+                await SaveApplicationSettingsAsync(updated).ConfigureAwait(true);
+            }
+            catch (Exception exception)
+            {
+                WriteRecoveryDiagnostic("Recent profile list save failed.", exception);
+            }
+        }
+
+        private async Task SaveApplicationSettingsAsync(ApplicationSettings settings)
+        {
+            // Opening several workspaces at once saves in quick succession; the store writes one staging file.
+            await _SettingsSaveGate.WaitAsync().ConfigureAwait(true);
+            try
+            {
+                await _ApplicationSettingsStore.SaveAsync(settings).ConfigureAwait(true);
+            }
+            finally
+            {
+                _SettingsSaveGate.Release();
+            }
         }
 
         private async Task RegisterWorkspaceOpenedAsync(TerminalWorkspaceWindow window)
